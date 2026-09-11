@@ -133,11 +133,12 @@ export function OrderDetailModal({
   const [rejectionInfo, setRejectionInfo] = useState<{
     motivo: string;
     obs: string;
+    rejectedAt?: string | null;
   } | null>(null);
   const referenceFields = parseOrderReferenceFields(order.notes);
 
   useEffect(() => {
-    if (!order.routeId || (order.status !== 'delivered' && order.status !== 'rejected')) {
+    if (!order.routeId) {
       setDeliveryReceiver(null);
       setRejectionInfo(null);
       return;
@@ -155,11 +156,8 @@ export function OrderDetailModal({
               ? pickDeliveryReceiverForOrder(records, order.id, order.code)
               : null,
           );
-          setRejectionInfo(
-            order.status === 'rejected'
-              ? pickRejectionInfoForOrder(records, order.id, order.code)
-              : null,
-          );
+          // Conservar motivo aunque el pedido ya esté reactivado (pending, etc.).
+          setRejectionInfo(pickRejectionInfoForOrder(records, order.id, order.code));
         }
       } catch {
         if (!cancelled) {
@@ -243,6 +241,8 @@ export function OrderDetailModal({
             onReactivate={onReactivate}
             reactivating={reactivating}
           />
+        ) : rejectionInfo ? (
+          <OrderRejectionInfo variant="prior" info={rejectionInfo} />
         ) : null}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">

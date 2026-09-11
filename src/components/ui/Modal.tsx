@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from './Button';
@@ -67,54 +68,68 @@ export function Modal({
     };
   }, [open]);
 
-  // No montar cerrado: `display:flex` en className anula el `display:none`
-  // nativo de <dialog> y deja el formulario encima de la página.
+  // No montar cerrado: evita anular el display:none nativo de <dialog>.
   if (!open) return null;
 
-  return (
+  // Portal a body + sin flex/transform en el <dialog>: Safari mal posiciona
+  // y recorta el contenido si el propio dialog es flex o anima con transform.
+  return createPortal(
     <dialog
       ref={dialogRef}
       aria-labelledby={titleDomId}
       className={clsx(
-        'fixed inset-0 z-50 m-auto w-[calc(100%-2rem)] border border-stone-200 rounded-2xl shadow-2xl p-0',
-        'bg-white dark:bg-stone-900 dark:border-stone-700',
-        // `open:flex` (no `flex` suelto): evita anular el display:none del dialog cerrado
-        // y el flash antes de showModal().
-        'flex-col max-h-[90vh] open:flex',
+        'z-50 m-auto w-[calc(100%-2rem)] max-h-[min(90vh,90dvh)] p-0 overflow-hidden',
+        'border border-stone-200 rounded-2xl shadow-2xl bg-white',
+        'dark:bg-stone-900 dark:border-stone-700',
         'backdrop:bg-stone-900/40 dark:backdrop:bg-black/60 backdrop:backdrop-blur-sm',
-        'animate-modal-content-enter motion-reduce:animate-none',
         sizeClasses[size],
       )}
     >
-      {!bare && (title || description) ? (
-        <div className="flex items-start justify-between gap-4 p-6 border-b border-stone-100 dark:border-stone-800">
-          <div>
-            {title ? (
-              <h2 id={titleDomId} className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-                {title}
-              </h2>
-            ) : null}
-            {description ? <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">{description}</p> : null}
+      <div
+        className={clsx(
+          'flex flex-col w-full max-h-[min(90vh,90dvh)] min-h-0 overflow-hidden',
+          'animate-modal-content-enter motion-reduce:animate-none',
+        )}
+      >
+        {!bare && (title || description) ? (
+          <div className="flex shrink-0 items-start justify-between gap-4 p-6 border-b border-stone-100 dark:border-stone-800">
+            <div className="min-w-0">
+              {title ? (
+                <h2 id={titleDomId} className="text-lg font-semibold text-stone-900 dark:text-stone-100">
+                  {title}
+                </h2>
+              ) : null}
+              {description ? (
+                <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">{description}</p>
+              ) : null}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              icon={<X size={16} />}
+              className="flex-shrink-0 -mt-1 -mr-2"
+              aria-label="Cerrar"
+            />
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            icon={<X size={16} />}
-            className="flex-shrink-0 -mt-1 -mr-2"
-            aria-label="Cerrar"
-          />
+        ) : null}
+        <div
+          className={clsx(
+            // flex-auto (no flex-1): Safari colapsa flex-basis:0 + overflow a ~0px.
+            'flex-auto min-h-0 min-w-0 overflow-y-auto overscroll-contain',
+            bare ? contentClassName : clsx('p-6', contentClassName),
+          )}
+        >
+          {children}
         </div>
-      ) : null}
-      <div className={clsx('overflow-y-auto flex-1', bare ? contentClassName : clsx('p-6', contentClassName))}>
-        {children}
+        {footer ? (
+          <div className="shrink-0 w-full border-t border-stone-100 dark:border-stone-800 px-6 py-4 flex justify-end gap-3">
+            {footer}
+          </div>
+        ) : null}
       </div>
-      {footer && (
-        <div className="border-t border-stone-100 dark:border-stone-800 px-6 py-4 flex justify-end gap-3">
-          {footer}
-        </div>
-      )}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 
@@ -144,7 +159,7 @@ export function ConfirmModal({
       open={open}
       onClose={onClose}
       title={title}
-      size="sm"
+      size="md"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>{cancelLabel}</Button>
@@ -157,7 +172,7 @@ export function ConfirmModal({
         </>
       }
     >
-      <p className="text-sm text-stone-600 dark:text-stone-300">{message}</p>
+      <p className="text-sm text-stone-600 dark:text-stone-300 leading-relaxed whitespace-pre-wrap break-words">{message}</p>
     </Modal>
   );
 }

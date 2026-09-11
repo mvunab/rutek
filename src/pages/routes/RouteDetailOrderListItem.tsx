@@ -70,9 +70,7 @@ export function RouteDetailOrderListItem({ o, orderIndex, ...s }: Props) {
   const deliveryReceiver = isDelivered
     ? pickDeliveryReceiverForOrder(s.routeDeliveryRecords, o.id, o.code)
     : null;
-  const rejectionInfo = isRejected
-    ? pickRejectionInfoForOrder(s.routeDeliveryRecords, o.id, o.code)
-    : null;
+  const rejectionInfo = pickRejectionInfoForOrder(s.routeDeliveryRecords, o.id, o.code);
   const referenceFields = parseOrderReferenceFields(o.notes);
 
   return (

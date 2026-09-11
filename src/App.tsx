@@ -107,6 +107,9 @@ const TrackingPage = lazy(() =>
 const RouteTrackingPage = lazy(() =>
   import('./pages/tracking/RouteTrackingPage').then((m) => ({ default: m.RouteTrackingPage })),
 );
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/legal/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
 
 function PageFallback() {
   return (
@@ -184,6 +187,14 @@ function App() {
             element={
               <AnimatedPage className="min-h-screen">
                 <RouteTrackingPage />
+              </AnimatedPage>
+            }
+          />
+          <Route
+            path="/privacidad"
+            element={
+              <AnimatedPage className="min-h-screen">
+                <PrivacyPolicyPage />
               </AnimatedPage>
             }
           />

@@ -1,4 +1,4 @@
-import { Suspense, use, useMemo, useState } from 'react';
+import { Suspense, use, useDeferredValue, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Loader2,
@@ -10,6 +10,8 @@ import {
   HelpCircle,
   Truck,
   XCircle,
+  Search,
+  X,
 } from 'lucide-react';
 import { TRACKING_BRAND } from '../../lib/trackingTheme';
 import { useForceLightTheme } from '../../hooks/useForceLightTheme';
@@ -20,12 +22,32 @@ import { RouteProgressWay } from '../../components/tracking/RouteProgressWay';
 import { computeRouteProgress, orderWayStepIndex, ROUTE_WAY_STEP_LABELS } from '../../lib/routeTrackingReport';
 import { formatDeliveryDateTime } from '../../lib/deliveryReceiver';
 import { TrackingEvidenceGallery } from '../../components/tracking/TrackingEvidenceGallery';
+import { normalizeSearchText } from '../../lib/orderSearch';
 import { TrackingLoadErrorBoundary } from './TrackingLoadErrorBoundary';
 import { loadRouteTracking, type RouteTrackingInfo } from './trackingPublicLoaders';
 
 const BX_BLUE = TRACKING_BRAND.blue;
 const BX_LIGHT = TRACKING_BRAND.light;
 const BX_DEW = TRACKING_BRAND.dew;
+
+type RouteTrackingOrder = RouteTrackingInfo['orders'][number];
+
+function routeTrackingOrderMatches(order: RouteTrackingOrder, query: string): boolean {
+  const q = normalizeSearchText(query);
+  if (!q) return true;
+  const haystack = [
+    order.code,
+    order.clientName,
+    order.destination?.city,
+    order.numeroOc,
+    order.factura,
+    order.referencia,
+    order.receiverName,
+    order.receiverRut,
+    order.status,
+  ];
+  return haystack.some((field) => normalizeSearchText(field).includes(q));
+}
 
 /** El token incluye un punto (body.sig); useParams() a veces lo trunca — leer desde pathname. */
 function resolveRouteTrackingToken(paramToken?: string): string {
@@ -98,15 +120,23 @@ export function RouteTrackingPage() {
 function RouteTrackingContent({ token }: { token: string }) {
   const info = use(loadRouteTracking(token));
   const [copied, setCopied] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const deferredQuery = useDeferredValue(searchQuery);
+  const trimmedSearch = deferredQuery.trim();
+
+  const filteredOrders = useMemo(
+    () => info.orders.filter((o) => routeTrackingOrderMatches(o, trimmedSearch)),
+    [info.orders, trimmedSearch],
+  );
 
   const grouped = useMemo(() => {
     const map = new Map<string, RouteTrackingInfo['orders']>();
-    for (const o of info.orders) {
+    for (const o of filteredOrders) {
       const city = o.destination?.city?.trim() || '—';
       map.set(city, [...(map.get(city) ?? []), o]);
     }
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'));
-  }, [info.orders]);
+  }, [filteredOrders]);
 
   const routeProgress = useMemo(
     () => computeRouteProgress(info.orders),
@@ -219,85 +249,154 @@ function RouteTrackingContent({ token }: { token: string }) {
             <TrackingStatusLegend orders={info.orders} />
           </div>
 
-          <div className="space-y-4">
-            {grouped.map(([city, orders]) => (
-              <div
-                key={city}
-                className="rounded-2xl bg-white overflow-hidden border border-stone-100"
-                style={{ boxShadow: '0 2px 8px 0 rgba(0,0,0,0.06)' }}
-              >
-                <div
-                  className="px-4 py-3 border-b border-stone-100 flex items-center gap-2"
-                  style={{ background: BX_LIGHT }}
-                >
-                  <MapPin size={14} className="text-stone-500" aria-hidden />
-                  <p className="text-sm font-semibold text-stone-800">{city}</p>
-                  <span className="text-xs text-stone-500 tabular-nums">({orders.length})</span>
-                </div>
-                <ul className="divide-y divide-stone-100" role="list">
-                  {orders.map((o) => (
-                    <li
-                      key={o.code}
-                      className={`px-4 py-3 border-l-4 bg-white ${trackingOrderAccentClass(o.status)}`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span translate="no" className="font-mono text-xs font-bold text-stone-800">
-                              {o.code}
-                            </span>
-                            <span className="text-[11px] text-stone-500 tabular-nums">
-                              {Number(o.bultos) || 0} bulto{(Number(o.bultos) || 0) === 1 ? '' : 's'}
-                            </span>
-                          </div>
-                          <p className="text-xs text-stone-500 truncate mt-0.5">
-                            Destinatario: {o.clientName?.trim() || 'Por confirmar'}
-                          </p>
-                          {(o.numeroOc || o.factura || o.referencia) ? (
-                            <p className="text-[11px] text-stone-600 mt-1 break-words">
-                              {[
-                                o.numeroOc ? `OC: ${o.numeroOc}` : null,
-                                o.factura ? `Factura: ${o.factura}` : null,
-                                o.referencia ? `Ref: ${o.referencia}` : null,
-                              ].filter(Boolean).join(' · ')}
-                            </p>
-                          ) : null}
-                          {(o.receiverName || o.receiverRut) ? (
-                            <p className="text-[11px] text-emerald-700 mt-0.5 break-words">
-                              Recibido por: {o.receiverName?.trim() || '—'}
-                              {o.receiverRut?.trim() ? (
-                                <span translate="no" className="tabular-nums"> · RUT {o.receiverRut.trim()}</span>
-                              ) : null}
-                            </p>
-                          ) : null}
-                          {o.deliveredAt ? (
-                            <p className="text-[11px] text-stone-600 mt-0.5 tabular-nums">
-                              Entregado: {formatDeliveryDateTime(o.deliveredAt)}
-                            </p>
-                          ) : null}
-                          <p className="text-[10px] text-stone-400 mt-0.5">
-                            Etapa ruta:{' '}
-                            <span className="font-semibold text-stone-600">
-                              {ROUTE_WAY_STEP_LABELS[orderWayStepIndex(o.status, routeProgress.activeIndex)] ?? '—'}
-                            </span>
-                          </p>
-                          <TrackingEvidenceGallery
-                            photos={o.photos}
-                            compact
-                            title={
-                              o.status === 'rejected'
-                                ? 'Evidencias del rechazo'
-                                : 'Evidencias'
-                            }
-                          />
-                        </div>
-                        <TrackingOrderStatusMarker status={o.status} className="shrink-0" />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+          {/* Buscador de pedidos (cliente) */}
+          {info.orders.length > 0 ? (
+            <div
+              className="sticky top-0 z-10 rounded-2xl bg-white/95 backdrop-blur-md border border-stone-100 p-3 sm:p-4 space-y-2"
+              style={{ boxShadow: '0 2px 8px 0 rgba(0,0,0,0.06)' }}
+            >
+              <label htmlFor="route-tracking-search" className="sr-only">
+                Buscar pedidos
+              </label>
+              <div className="relative">
+                <Search
+                  size={16}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"
+                  aria-hidden
+                />
+                <input
+                  id="route-tracking-search"
+                  type="search"
+                  name="route-tracking-search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar por código, OC, factura, destinatario o ciudad…"
+                  autoComplete="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#003DA5]/35 focus:border-[#003DA5]/50"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Limpiar búsqueda"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors"
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                ) : null}
               </div>
-            ))}
+              {trimmedSearch ? (
+                <p className="text-xs text-stone-500 tabular-nums px-0.5" aria-live="polite">
+                  {filteredOrders.length === 0
+                    ? 'Sin coincidencias'
+                    : `${filteredOrders.length} de ${info.orders.length} pedido${info.orders.length === 1 ? '' : 's'}`}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="space-y-4">
+            {trimmedSearch && filteredOrders.length === 0 ? (
+              <div
+                className="rounded-2xl bg-white border border-dashed border-stone-200 px-4 py-10 text-center"
+                style={{ boxShadow: '0 2px 8px 0 rgba(0,0,0,0.04)' }}
+              >
+                <Search className="size-8 text-stone-300 mx-auto mb-3" aria-hidden />
+                <p className="text-sm font-semibold text-stone-800">No hay pedidos con esa búsqueda</p>
+                <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
+                  Prueba con el código del pedido, OC, factura, nombre del destinatario o ciudad.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="mt-4 inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                  style={{ background: BX_BLUE }}
+                >
+                  Ver todos los pedidos
+                </button>
+              </div>
+            ) : (
+              grouped.map(([city, orders]) => (
+                <div
+                  key={city}
+                  className="rounded-2xl bg-white overflow-hidden border border-stone-100"
+                  style={{ boxShadow: '0 2px 8px 0 rgba(0,0,0,0.06)' }}
+                >
+                  <div
+                    className="px-4 py-3 border-b border-stone-100 flex items-center gap-2"
+                    style={{ background: BX_LIGHT }}
+                  >
+                    <MapPin size={14} className="text-stone-500" aria-hidden />
+                    <p className="text-sm font-semibold text-stone-800">{city}</p>
+                    <span className="text-xs text-stone-500 tabular-nums">({orders.length})</span>
+                  </div>
+                  <ul className="divide-y divide-stone-100" role="list">
+                    {orders.map((o) => (
+                      <li
+                        key={o.code}
+                        className={`px-4 py-3 border-l-4 bg-white ${trackingOrderAccentClass(o.status)}`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <span translate="no" className="font-mono text-xs font-bold text-stone-800">
+                                {o.code}
+                              </span>
+                              <span className="text-[11px] text-stone-500 tabular-nums">
+                                {Number(o.bultos) || 0} bulto{(Number(o.bultos) || 0) === 1 ? '' : 's'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-stone-500 truncate mt-0.5">
+                              Destinatario: {o.clientName?.trim() || 'Por confirmar'}
+                            </p>
+                            {(o.numeroOc || o.factura || o.referencia) ? (
+                              <p className="text-[11px] text-stone-600 mt-1 break-words">
+                                {[
+                                  o.numeroOc ? `OC: ${o.numeroOc}` : null,
+                                  o.factura ? `Factura: ${o.factura}` : null,
+                                  o.referencia ? `Ref: ${o.referencia}` : null,
+                                ].filter(Boolean).join(' · ')}
+                              </p>
+                            ) : null}
+                            {(o.receiverName || o.receiverRut) ? (
+                              <p className="text-[11px] text-emerald-700 mt-0.5 break-words">
+                                Recibido por: {o.receiverName?.trim() || '—'}
+                                {o.receiverRut?.trim() ? (
+                                  <span translate="no" className="tabular-nums"> · RUT {o.receiverRut.trim()}</span>
+                                ) : null}
+                              </p>
+                            ) : null}
+                            {o.deliveredAt ? (
+                              <p className="text-[11px] text-stone-600 mt-0.5 tabular-nums">
+                                Entregado: {formatDeliveryDateTime(o.deliveredAt)}
+                              </p>
+                            ) : null}
+                            <p className="text-[10px] text-stone-400 mt-0.5">
+                              Etapa ruta:{' '}
+                              <span className="font-semibold text-stone-600">
+                                {ROUTE_WAY_STEP_LABELS[orderWayStepIndex(o.status, routeProgress.activeIndex)] ?? '—'}
+                              </span>
+                            </p>
+                            <TrackingEvidenceGallery
+                              photos={o.photos}
+                              compact
+                              title={
+                                o.status === 'rejected'
+                                  ? 'Evidencias del rechazo'
+                                  : 'Evidencias'
+                              }
+                            />
+                          </div>
+                          <TrackingOrderStatusMarker status={o.status} className="shrink-0" />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
           </div>
         </main>
 

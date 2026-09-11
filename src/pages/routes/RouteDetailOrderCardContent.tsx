@@ -30,7 +30,7 @@ export type RouteDetailOrderCardContentProps = {
   destinatario: string;
   referenceFields: ReturnType<typeof import('../../lib/orderReferenceFields').parseOrderReferenceFields>;
   deliveryReceiver: { name: string; rut?: string | null } | null;
-  rejectionInfo: { motivo: string; obs: string } | null;
+  rejectionInfo: { motivo: string; obs: string; rejectedAt?: string | null } | null;
   inspectionPhotos: RoutePhoto[];
   canManage: boolean;
   bulkAssignOpen: boolean;
@@ -251,6 +251,12 @@ export function RouteDetailOrderCardContent(p: RouteDetailOrderCardContentProps)
                   : undefined
               }
               reactivating={busyId === o.id}
+            />
+          ) : rejectionInfo ? (
+            <OrderRejectionInfo
+              className="mt-2.5"
+              variant="prior"
+              info={rejectionInfo}
             />
           ) : null}
 

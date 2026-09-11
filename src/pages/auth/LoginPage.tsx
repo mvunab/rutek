@@ -124,7 +124,10 @@ export function LoginPage() {
           <div className="flex-1 min-h-[32%]" aria-hidden />
 
           <p className="px-10 pb-8 text-[11px] text-primary-950/55">
-            Rutek © {new Date().getFullYear()}
+            Rutek © {new Date().getFullYear()} ·{' '}
+            <a href="/privacidad" className="underline hover:text-primary-950/80">
+              Política de privacidad
+            </a>
           </p>
         </div>
       </aside>
