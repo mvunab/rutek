@@ -1,18 +1,21 @@
-import { IdCard, UserRound } from 'lucide-react';
+import { IdCard, MessageSquareText, UserRound } from 'lucide-react';
 import { clsx } from 'clsx';
 
 export function OrderDeliveryReceiverInfo({
   name,
   rut,
+  obs,
   className,
 }: {
   name?: string | null;
   rut?: string | null;
+  obs?: string | null;
   className?: string;
 }) {
   const displayName = name?.trim();
   const displayRut = rut?.trim();
-  if (!displayName && !displayRut) return null;
+  const displayObs = obs?.trim();
+  if (!displayName && !displayRut && !displayObs) return null;
 
   return (
     <div
@@ -22,7 +25,7 @@ export function OrderDeliveryReceiverInfo({
       )}
     >
       <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
-        Recibido por
+        {displayName || displayRut ? 'Recibido por' : 'Observación de entrega'}
       </p>
       {displayName ? (
         <p className="text-sm font-medium text-stone-900 dark:text-stone-50 flex items-center gap-1.5 min-w-0">
@@ -36,6 +39,16 @@ export function OrderDeliveryReceiverInfo({
           <span translate="no" className="tabular-nums">
             RUT {displayRut}
           </span>
+        </p>
+      ) : null}
+      {displayObs ? (
+        <p className="text-xs text-stone-700 dark:text-stone-200 flex items-start gap-1.5 min-w-0">
+          <MessageSquareText
+            size={13}
+            className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5"
+            aria-hidden
+          />
+          <span className="whitespace-pre-wrap break-words">{displayObs}</span>
         </p>
       ) : null}
     </div>

@@ -373,6 +373,30 @@ function RouteTrackingContent({ token }: { token: string }) {
                                 Entregado: {formatDeliveryDateTime(o.deliveredAt)}
                               </p>
                             ) : null}
+                            {o.deliveryObs?.trim() ? (
+                              <p className="text-[11px] text-stone-600 mt-0.5 break-words whitespace-pre-wrap">
+                                Observaciones: {o.deliveryObs.trim()}
+                              </p>
+                            ) : null}
+                            {(o.rejectionMotive || o.rejectionObs || o.rejectedAt) ? (
+                              <div className="mt-0.5 space-y-0.5">
+                                {o.rejectionMotive?.trim() ? (
+                                  <p className="text-[11px] text-red-700 break-words">
+                                    Motivo: {o.rejectionMotive.trim()}
+                                  </p>
+                                ) : null}
+                                {o.rejectionObs?.trim() ? (
+                                  <p className="text-[11px] text-stone-600 break-words whitespace-pre-wrap">
+                                    Observaciones: {o.rejectionObs.trim()}
+                                  </p>
+                                ) : null}
+                                {o.rejectedAt ? (
+                                  <p className="text-[11px] text-stone-500 tabular-nums">
+                                    Rechazado: {formatDeliveryDateTime(o.rejectedAt)}
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null}
                             <p className="text-[10px] text-stone-400 mt-0.5">
                               Etapa ruta:{' '}
                               <span className="font-semibold text-stone-600">

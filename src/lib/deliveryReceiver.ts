@@ -3,6 +3,8 @@ import type { DbDeliveryRecord } from '../types/api';
 export type DeliveryReceiverInfo = {
   name: string;
   rut: string;
+  /** Observación capturada al entregar (delivery_records.obs). */
+  obs: string;
   /** ISO de fecha/hora de entrega (delivery_records.fecha_hora). */
   deliveredAt: string | null;
 };
@@ -73,10 +75,11 @@ export function pickDeliveryReceiverForOrder(
     ? record.recepcion?.trim() || record.entrega?.trim() || ''
     : record.recepcion?.trim() || '';
   const rut = record.rut?.trim() ?? '';
+  const obs = isDelivered ? record.obs?.trim() ?? '' : '';
   const deliveredAt = isDelivered ? record.fecha_hora?.trim() || null : null;
-  if (!name && !rut && !deliveredAt) return null;
+  if (!name && !rut && !obs && !deliveredAt) return null;
 
-  return { name, rut, deliveredAt };
+  return { name, rut, obs, deliveredAt };
 }
 
 function rejectionRecordSortKey(r: DbDeliveryRecord): number {

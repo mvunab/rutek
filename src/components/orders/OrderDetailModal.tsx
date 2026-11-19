@@ -6,7 +6,12 @@ import type { Order, OrderStatusEvent } from '../../types';
 import { api } from '../../lib/api';
 import { resolveOrderStatusLabel } from '../../lib/orderStatusLabels';
 import { formatAddressLabel } from '../../lib/orderAddress';
-import { pickDeliveryReceiverForOrder, pickRejectionInfoForOrder } from '../../lib/deliveryReceiver';
+import {
+  pickDeliveryReceiverForOrder,
+  pickRejectionInfoForOrder,
+  type DeliveryReceiverInfo,
+  type RejectionInfo,
+} from '../../lib/deliveryReceiver';
 import { parseOrderReferenceFields } from '../../lib/orderReferenceFields';
 import { OrderDeliveryReceiverInfo } from './OrderDeliveryReceiverInfo';
 import { OrderReferenceInfo } from './OrderReferenceInfo';
@@ -126,15 +131,8 @@ export function OrderDetailModal({
   const guideIsLikelyImg =
     !!guide &&
     /\.(png|jpe?g|gif|webp)(\?|$)/i.test(guide);
-  const [deliveryReceiver, setDeliveryReceiver] = useState<{
-    name: string;
-    rut: string;
-  } | null>(null);
-  const [rejectionInfo, setRejectionInfo] = useState<{
-    motivo: string;
-    obs: string;
-    rejectedAt?: string | null;
-  } | null>(null);
+  const [deliveryReceiver, setDeliveryReceiver] = useState<DeliveryReceiverInfo | null>(null);
+  const [rejectionInfo, setRejectionInfo] = useState<RejectionInfo | null>(null);
   const referenceFields = parseOrderReferenceFields(order.notes);
 
   useEffect(() => {
@@ -227,6 +225,7 @@ export function OrderDetailModal({
           <OrderDeliveryReceiverInfo
             name={deliveryReceiver.name}
             rut={deliveryReceiver.rut}
+            obs={deliveryReceiver.obs}
           />
         ) : null}
 
