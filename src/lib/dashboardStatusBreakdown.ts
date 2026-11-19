@@ -84,6 +84,42 @@ export function kpiOrdersTotalSubtitle(orders: Order[]): string {
   return total > 0 ? 'Registrados en el sistema' : 'Sin pedidos aún';
 }
 
+/** Subtítulo del card de pedidos totales desde agregados del API. */
+export function kpiOrdersTotalSubtitleFromStats(
+  ordersThisMonth: number,
+  ordersTotal: number,
+): string {
+  if (ordersThisMonth > 0 && ordersThisMonth < ordersTotal) {
+    return `${ordersThisMonth} este mes · ${ordersTotal} en total`;
+  }
+  if (ordersThisMonth > 0 && ordersThisMonth === ordersTotal) {
+    return 'Creados este mes';
+  }
+  return ordersTotal > 0 ? 'Registrados en el sistema' : 'Sin pedidos aún';
+}
+
+/** Filas de desglose desde `statusChart` / `routeStatusChart` del API. */
+export function chartPointsToStatusBreakdown(
+  points: ChartDataPoint[],
+  kind: 'order' | 'route' = 'order',
+): StatusBreakdownRow[] {
+  return points.map((p) => {
+    const key = p.key?.trim() || p.label;
+    const colors =
+      kind === 'route'
+        ? routeStatusColors(normalizeRouteStatus(key))
+        : orderStatusColors(key);
+    return {
+      key,
+      label: p.label,
+      count: Number(p.value) || 0,
+      barClass: colors.bar,
+      dotClass: colors.dot,
+      fill: p.fill ?? colors.fill,
+    };
+  });
+}
+
 const ROUTE_STATUS_ORDER: RouteStatus[] = [
   'not_started',
   'in_progress',

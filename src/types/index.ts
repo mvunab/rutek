@@ -265,6 +265,9 @@ export interface VehicleDocument {
 // ─── Dashboard Stats ─────────────────────────────────────────────────────────
 export interface DashboardStats {
   totalOrders: number;
+  /** Total histórico de pedidos (card principal). */
+  ordersTotal?: number;
+  ordersThisMonth?: number;
   ordersInTransit: number;
   ordersDelivered: number;
   ordersPending: number;
@@ -272,6 +275,31 @@ export interface DashboardStats {
   totalClients: number;
   deliveryRate: number;
   avgDeliveryTime: number;
+}
+
+/** Pedido reciente liviano desde GET /dashboard/stats. */
+export interface DashboardRecentOrder {
+  id: string;
+  code: string;
+  status: string;
+  clientName: string;
+  createdAt: string;
+  destinationCity: string;
+  estimatedDelivery: string | null;
+}
+
+/** Ruta activa liviana desde GET /dashboard/stats. */
+export interface DashboardActiveRoute {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  guiaInterna: number;
+  driverName: string | null;
+  estimatedDistance: number;
+  estimatedDuration: number;
+  ordersCount: number;
+  deliveredCount: number;
 }
 
 export interface ChartDataPoint {

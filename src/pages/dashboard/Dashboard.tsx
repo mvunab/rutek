@@ -6,21 +6,12 @@ import { StatCard } from '../../components/ui/Card';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useDashboardStore } from '../../store/useDashboardStore';
-import { useOrderStore } from '../../store/useOrderStore';
-import { useRouteStore } from '../../store/useRouteStore';
-import { useClientStore } from '../../store/useClientStore';
 import { EntityStatusBreakdown } from '../../components/dashboard/EntityStatusBreakdown';
 import {
-  buildOrderStatusBreakdown,
-  buildRouteStatusBreakdown,
-  computeDashboardKpis,
-  kpiOrdersTotalSubtitle,
-  mergeDashboardStats,
-  orderStatusToChartPoints,
-  buildOrdersWeeklyChart,
-  ordersWeeklyChartHasActivity,
+  chartPointsToStatusBreakdown,
+  kpiOrdersTotalSubtitleFromStats,
   enrichStatusChartPoints,
-  recentOrdersLast7Days,
+  ordersWeeklyChartHasActivity,
 } from '../../lib/dashboardStatusBreakdown';
 import { DashboardActiveRoutes } from './DashboardActiveRoutes';
 import { ACTIVE_ROUTES_PAGE_SIZE } from './dashboardActiveRoutesConstants';
@@ -32,78 +23,74 @@ import { DashboardWelcome } from './DashboardWelcome';
 
 export function Dashboard() {
   const navigate = useNavigate();
-  const { user, tenant, isSuperAdmin } = useAuthStore();
-  const { stats, ordersChart, statusChart, fetchDashboard } = useDashboardStore();
-  const { orders, fetchOrders } = useOrderStore();
-  const { routes, fetchRoutes } = useRouteStore();
-  const { clients, fetchClients } = useClientStore();
+  const { user, isSuperAdmin } = useAuthStore();
+  const {
+    stats,
+    ordersChart,
+    statusChart,
+    routeStatusChart,
+    recentOrders,
+    activeRoutesList,
+    loading,
+    loaded,
+    fetchDashboard,
+  } = useDashboardStore();
 
   useEffect(() => {
     if (!isSuperAdmin) {
       void fetchDashboard();
-      void fetchOrders();
-      void fetchRoutes();
-      void fetchClients();
     }
-  }, [isSuperAdmin, fetchDashboard, fetchOrders, fetchRoutes, fetchClients]);
-
-  const recentOrders = useMemo(() => recentOrdersLast7Days(orders), [orders]);
-  const activeRoutes = useMemo(
-    () =>
-      routes.filter(
-        (r) => r.status === 'not_started' || r.status === 'in_progress',
-      ),
-    [routes],
-  );
+  }, [isSuperAdmin, fetchDashboard]);
 
   const [activeRoutesPage, setActiveRoutesPage] = useState(1);
   const activeRoutesTotalPages = Math.max(
     1,
-    Math.ceil(activeRoutes.length / ACTIVE_ROUTES_PAGE_SIZE),
+    Math.ceil(activeRoutesList.length / ACTIVE_ROUTES_PAGE_SIZE),
   );
   const paginatedActiveRoutes = useMemo(() => {
     const start = (activeRoutesPage - 1) * ACTIVE_ROUTES_PAGE_SIZE;
-    return activeRoutes.slice(start, start + ACTIVE_ROUTES_PAGE_SIZE);
-  }, [activeRoutes, activeRoutesPage]);
+    return activeRoutesList.slice(start, start + ACTIVE_ROUTES_PAGE_SIZE);
+  }, [activeRoutesList, activeRoutesPage]);
 
   useEffect(() => {
     setActiveRoutesPage((p) => Math.min(p, activeRoutesTotalPages));
-  }, [activeRoutes.length, activeRoutesTotalPages]);
+  }, [activeRoutesList.length, activeRoutesTotalPages]);
 
-  const routeStatusRows = useMemo(() => buildRouteStatusBreakdown(routes), [routes]);
+  const ordersTotal = stats.ordersTotal ?? stats.totalOrders ?? 0;
+  const ordersThisMonth = stats.ordersThisMonth ?? 0;
+  const showSkeletons = loading && !loaded;
+
+  const routeStatusRows = useMemo(
+    () => chartPointsToStatusBreakdown(routeStatusChart, 'route'),
+    [routeStatusChart],
+  );
   const orderStatusRows = useMemo(
-    () => buildOrderStatusBreakdown(orders, tenant),
-    [orders, tenant],
+    () => chartPointsToStatusBreakdown(statusChart, 'order'),
+    [statusChart],
+  );
+  const routesTotal = useMemo(
+    () => routeStatusRows.reduce((sum, row) => sum + row.count, 0),
+    [routeStatusRows],
+  );
+  const ordersBreakdownTotal = useMemo(
+    () => orderStatusRows.reduce((sum, row) => sum + row.count, 0),
+    [orderStatusRows],
   );
 
-  const effectiveStatusChart = useMemo(() => {
-    if (statusChart.length > 0) return enrichStatusChartPoints(statusChart);
-    return orderStatusToChartPoints(orders, tenant);
-  }, [statusChart, orders, tenant]);
-
-  const effectiveOrdersChart = useMemo(() => {
-    if (ordersChart.length > 0) return ordersChart;
-    return buildOrdersWeeklyChart(orders);
-  }, [ordersChart, orders]);
-
-  const kpis = useMemo(
-    () =>
-      mergeDashboardStats(
-        stats,
-        computeDashboardKpis(orders, routes, clients.length),
-      ),
-    [stats, orders, routes, clients.length],
+  const effectiveStatusChart = useMemo(
+    () => enrichStatusChartPoints(statusChart),
+    [statusChart],
   );
 
-  const ordersTotalSubtitle = useMemo(() => kpiOrdersTotalSubtitle(orders), [orders]);
+  const ordersTotalSubtitle = useMemo(
+    () => kpiOrdersTotalSubtitleFromStats(ordersThisMonth, ordersTotal),
+    [ordersThisMonth, ordersTotal],
+  );
 
-  const hasOrdersChart =
-    ordersChart.length > 0 ||
-    ordersWeeklyChartHasActivity(effectiveOrdersChart) ||
-    orders.length > 0;
+  const hasOrdersChart = ordersChart.length > 0 || ordersWeeklyChartHasActivity(ordersChart);
   const hasStatusChart = effectiveStatusChart.some((p) => p.value > 0);
   const ordersChartWeekEmpty =
-    orders.length > 0 && !ordersWeeklyChartHasActivity(effectiveOrdersChart);
+    ordersTotal > 0 && !ordersWeeklyChartHasActivity(ordersChart);
 
   if (isSuperAdmin) {
     return <Navigate to="/super-admin" replace />;
@@ -116,39 +103,43 @@ export function Dashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Pedidos totales"
-          value={orders.length}
+          value={ordersTotal}
           subtitle={ordersTotalSubtitle}
           icon={<Package size={20} />}
           color="blue"
+          loading={showSkeletons}
         />
         <StatCard
           title="En tránsito"
-          value={kpis.ordersInTransit}
+          value={stats.ordersInTransit}
           subtitle="Estado: en ruta"
           icon={<Truck size={20} />}
           color="violet"
+          loading={showSkeletons}
         />
         <StatCard
           title="Entregados"
-          value={kpis.ordersDelivered}
-          subtitle={`${kpis.deliveryRate}% de efectividad`}
+          value={stats.ordersDelivered}
+          subtitle={`${stats.deliveryRate}% de efectividad`}
           icon={<CheckCircle2 size={20} />}
           color="emerald"
+          loading={showSkeletons}
         />
         <StatCard
           title="Pendientes"
-          value={kpis.ordersPending}
+          value={stats.ordersPending}
           subtitle="Estado: pendiente"
           icon={<AlertCircle size={20} />}
           color="amber"
+          loading={showSkeletons}
         />
       </div>
 
       <DashboardSecondaryStats
-        activeRoutes={kpis.activeRoutes}
-        totalClients={kpis.totalClients}
-        deliveryRate={kpis.deliveryRate}
-        avgDeliveryTime={kpis.avgDeliveryTime}
+        activeRoutes={stats.activeRoutes}
+        totalClients={stats.totalClients}
+        deliveryRate={stats.deliveryRate}
+        avgDeliveryTime={stats.avgDeliveryTime}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -156,7 +147,7 @@ export function Dashboard() {
           title="Rutas por estado"
           subtitle="Distribución de todos los itinerarios"
           icon={<Map size={18} />}
-          total={routes.length}
+          total={routesTotal}
           rows={routeStatusRows}
           emptyMessage="No hay rutas registradas"
           onViewAll={() => navigate('/rutas')}
@@ -166,7 +157,7 @@ export function Dashboard() {
           title="Pedidos por estado"
           subtitle="Distribución de todos los pedidos"
           icon={<Package size={18} />}
-          total={orders.length}
+          total={ordersBreakdownTotal || ordersTotal}
           rows={orderStatusRows}
           emptyMessage="No hay pedidos registrados"
           onViewAll={() => navigate('/pedidos')}
@@ -176,10 +167,10 @@ export function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <DashboardOrdersChart
-          data={effectiveOrdersChart}
+          data={ordersChart}
           hasOrdersChart={hasOrdersChart}
           ordersChartWeekEmpty={ordersChartWeekEmpty}
-          ordersCount={orders.length}
+          ordersCount={ordersTotal}
         />
         <DashboardStatusPieChart
           data={effectiveStatusChart}
@@ -193,11 +184,10 @@ export function Dashboard() {
           onViewRoutes={() => navigate('/rutas')}
         />
         <DashboardActiveRoutes
-          activeRoutes={activeRoutes}
+          activeRoutes={activeRoutesList}
           paginatedRoutes={paginatedActiveRoutes}
           activeRoutesPage={activeRoutesPage}
           activeRoutesTotalPages={activeRoutesTotalPages}
-          orders={orders}
           onPageChange={setActiveRoutesPage}
           onViewRoutes={() => navigate('/rutas')}
         />
