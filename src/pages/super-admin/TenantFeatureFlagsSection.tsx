@@ -1,9 +1,10 @@
-import { Calculator, FileSpreadsheet, MapPin, Settings2 } from 'lucide-react';
+import { Calculator, FileSpreadsheet, MapPin, MessageSquare, Settings2 } from 'lucide-react';
 
 type FeatureFlagsSectionProps = {
   excelEnabled: boolean;
   valuationEnabled: boolean;
   ordersMapEnabled: boolean;
+  assistantEnabled: boolean;
   excelConfig: Record<string, number>;
   featuresSaving: boolean;
   featuresError: string | null;
@@ -15,6 +16,7 @@ export function TenantFeatureFlagsSection({
   excelEnabled,
   valuationEnabled,
   ordersMapEnabled,
+  assistantEnabled,
   excelConfig,
   featuresSaving,
   featuresError,
@@ -36,7 +38,7 @@ export function TenantFeatureFlagsSection({
           )}
         </div>
         <p className="text-xs text-stone-500 dark:text-stone-400 mt-1.5 pl-[26px]">
-          Activa o desactiva módulos opcionales (valorización, mapa de pedidos, Excel). Los
+          Activa o desactiva módulos opcionales (valorización, mapa de pedidos, Excel, asistente). Los
           usuarios del tenant deben volver a iniciar sesión para ver el cambio en el menú.
         </p>
       </div>
@@ -194,6 +196,46 @@ export function TenantFeatureFlagsSection({
                   aria-hidden="true"
                   className={`pointer-events-none inline-block size-5 rounded-full bg-white shadow-md transition-transform ${
                     ordersMapEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-start gap-4 px-5 py-4">
+          <div className="flex items-center justify-center size-9 rounded-lg bg-primary-50 dark:bg-primary-950/30 shrink-0 mt-0.5">
+            <MessageSquare size={17} className="text-primary-700 dark:text-primary-300" aria-hidden />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-stone-800 dark:text-stone-100">Asistente de operación</p>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                  Chat para consultar la operación, proponer asignaciones y mapear fichas Excel.
+                  Solo administrador y operador lo ven, y cada acción de escritura pide aprobación.
+                  El proveedor (Ollama local, Ollama remoto u OpenAI-compatible) lo configura la
+                  plataforma; este interruptor solo habilita la función para el tenant. Si está
+                  apagado, no se contacta al modelo.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={assistantEnabled}
+                aria-label="Habilitar asistente de operación"
+                disabled={featuresSaving}
+                onClick={() => onToggleFeature('assistant_enabled', !assistantEnabled)}
+                className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
+                  assistantEnabled
+                    ? 'bg-primary-600 dark:bg-primary-500'
+                    : 'bg-stone-200 dark:bg-stone-700'
+                } disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none inline-block size-5 rounded-full bg-white shadow-md transition-transform ${
+                    assistantEnabled ? 'translate-x-5' : 'translate-x-0'
                   }`}
                 />
               </button>

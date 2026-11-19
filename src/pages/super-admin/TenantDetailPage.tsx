@@ -157,6 +157,7 @@ export function TenantDetailPage() {
   const excelEnabled = featureFlags['excel_import_enabled'] !== false;
   const valuationEnabled = featureFlags['valuation_module_enabled'] === true;
   const ordersMapEnabled = featureFlags['orders_map_module_enabled'] === true;
+  const assistantEnabled = featureFlags['assistant_enabled'] === true;
   const excelConfig = (featureFlags['excel_import_config'] as Record<string, number> | undefined) ?? {};
 
   const handleToggleFeature = async (flag: string, value: boolean) => {
@@ -210,6 +211,7 @@ export function TenantDetailPage() {
             excelEnabled={excelEnabled}
             valuationEnabled={valuationEnabled}
             ordersMapEnabled={ordersMapEnabled}
+            assistantEnabled={assistantEnabled}
             excelConfig={excelConfig}
             featuresSaving={featuresSaving}
             featuresError={featuresError}
