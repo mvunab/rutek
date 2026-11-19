@@ -8,12 +8,13 @@ import {
 import { applyRangeRules, type RangeAssignRule } from '../../../lib/rangeAssignRules';
 import { isUuid } from '../../../lib/uuid';
 import { toast } from '../../../store/useToastStore';
-import { useRouteImportStore } from '../../../store/useRouteImportStore';
+import { useRouteImportStore, type InlineExcelMapping, type MappingSource } from '../../../store/useRouteImportStore';
 import { useClientStore } from '../../../store/useClientStore';
 import { useUserStore } from '../../../store/useUserStore';
 import { useVehicleStore } from '../../../store/useVehicleStore';
 import { useOrderStore } from '../../../store/useOrderStore';
 import { useRouteStore } from '../../../store/useRouteStore';
+import type { RoutesDateRangeFilter } from '../../../lib/routesExport';
 import type { ExcelFormatConfig } from '../../../types';
 
 function filenameBase(name: string) {
@@ -28,8 +29,9 @@ export function useImportExcelModal(
   open: boolean,
   onClose: () => void,
   onImported: () => void,
+  listRange?: RoutesDateRangeFilter,
 ) {
-  const { fetchPreview, confirmImport, evaluateFormats, preview, previewLoading, previewError, confirmLoading, confirmError, lastResult, formatEval, evaluateLoading, reset } =
+  const { fetchPreview, confirmImport, prepareImport, preview, previewLoading, previewError, confirmLoading, confirmError, lastResult, formatEval, evaluateLoading, reset } =
     useRouteImportStore();
   const { clients, fetchClients } = useClientStore();
   const { users, fetchUsers } = useUserStore();
@@ -53,6 +55,11 @@ export function useImportExcelModal(
   const [excelFormats, setExcelFormats] = useState<ExcelFormatConfig[]>([]);
   const [formatId, setFormatId] = useState('');
   const [formatAutoPicked, setFormatAutoPicked] = useState(false);
+  const [mappingSource, setMappingSource] = useState<MappingSource | null>(null);
+  const [proposedMapping, setProposedMapping] = useState<InlineExcelMapping | null>(null);
+  const [mappingWarning, setMappingWarning] = useState<string | null>(null);
+  const [templateName, setTemplateName] = useState('');
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +67,7 @@ export function useImportExcelModal(
     void fetchClients();
     void fetchUsers();
     void fetchVehicles();
-    void fetchRoutes();
+    void fetchRoutes(listRange);
     void (async () => {
       try {
         const data = await api.get<unknown>('/tenant/excel-formats');
@@ -78,7 +85,7 @@ export function useImportExcelModal(
     return () => {
       cancelled = true;
     };
-  }, [open, fetchClients, fetchRoutes, fetchUsers, fetchVehicles]);
+  }, [open, fetchClients, fetchRoutes, fetchUsers, fetchVehicles, listRange]);
 
   const handleClose = useCallback(() => {
     reset();
@@ -96,6 +103,11 @@ export function useImportExcelModal(
     setAssignProgress(null);
     setFormatId('');
     setFormatAutoPicked(false);
+    setMappingSource(null);
+    setProposedMapping(null);
+    setMappingWarning(null);
+    setTemplateName('');
+    setSavingTemplate(false);
     onClose();
   }, [reset, onClose]);
 
@@ -136,29 +148,55 @@ export function useImportExcelModal(
     setFile(f);
     setStep('upload');
     setFormatAutoPicked(false);
+    setMappingSource(null);
+    setProposedMapping(null);
+    setMappingWarning(null);
 
-    let chosenFormatId = formatId;
-    if (excelFormats.length > 0) {
-      const evalResult = await evaluateFormats(f);
-      if (evalResult?.selected_format_id) {
-        chosenFormatId = evalResult.selected_format_id;
-        setFormatId(chosenFormatId);
-        setFormatAutoPicked(true);
-        toast.info('Plantilla detectada', evalResult.reason);
-      } else if (evalResult?.rankings[0]) {
-        chosenFormatId = evalResult.rankings[0].format_id;
-        setFormatId(chosenFormatId);
-        setFormatAutoPicked(false);
-        toast.warning('Elige la plantilla', evalResult.reason);
-      }
+    const prepared = await prepareImport(f);
+    if (!prepared) {
+      setStep('upload');
+      const err = useRouteImportStore.getState().previewError;
+      if (err) toast.error('Error al leer el Excel', err);
+      return;
     }
 
-    await runPreview(f, chosenFormatId);
+    setMappingSource(prepared.source);
+    setProposedMapping(prepared.mapping);
+    setMappingWarning(prepared.warning);
+    setTemplateName(filenameBase(f.name));
+    if (prepared.format_id) {
+      setFormatId(prepared.format_id);
+      setFormatAutoPicked(true);
+      toast.info('Plantilla detectada', 'El archivo calza con una plantilla guardada.');
+    } else if (prepared.source === 'agent') {
+      setFormatId('');
+      setFormatAutoPicked(false);
+      toast.info('Mapeo del asistente', 'Revisa la vista previa. Confirmar no guarda una plantilla.');
+    } else {
+      setFormatId('');
+      setFormatAutoPicked(false);
+      if (prepared.warning) toast.warning('Detección automática', prepared.warning);
+    }
+
+    setShowAllRows(false);
+    setRouteName(filenameBase(f.name));
+    setRouteDate(prepared.preview.route_date ?? '');
+    setRouteSequence(String(prepared.preview.route_number ?? '').trim());
+    setStep('preview');
+    if (prepared.preview.rows.length === 0) {
+      toast.warning(
+        'Sin pedidos detectados',
+        'El Excel no contiene filas de datos válidas. Verifica el formato o cambia la plantilla.',
+      );
+    }
   };
 
   const handleFormatChange = async (nextId: string) => {
     setFormatId(nextId);
     setFormatAutoPicked(false);
+    setMappingSource('template');
+    setProposedMapping(null);
+    setMappingWarning(null);
     if (!file || step === 'done') return;
     await runPreview(file, nextId);
   };
@@ -231,7 +269,9 @@ export function useImportExcelModal(
       driverNameHint: preview?.driver_name_hint || undefined,
       clientId: accountClientId.trim() || undefined,
       routeNumber: parsedRouteSequence,
-      formatId: formatId.trim() || undefined,
+      formatId: mappingSource === 'template' ? formatId.trim() || undefined : undefined,
+      mapping: mappingSource === 'agent' ? proposedMapping ?? undefined : undefined,
+      skipFormat: mappingSource !== 'template',
     });
     if (!res) {
       const err = useRouteImportStore.getState().confirmError;
@@ -307,8 +347,8 @@ export function useImportExcelModal(
           }),
         );
 
-        await fetchOrders();
-        await fetchRoutes();
+        await fetchOrders(listRange);
+        await fetchRoutes(listRange);
         toast.info('Asignación aplicada', 'Se guardaron las asignaciones de chofer y vehículo.');
       } catch {
         toast.error('Asignación incompleta', 'La ruta se importó, pero no se pudieron aplicar todas las asignaciones.');
@@ -316,6 +356,27 @@ export function useImportExcelModal(
         setAssignBusy(false);
         setAssignProgress(null);
       }
+    }
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!proposedMapping || !templateName.trim() || savingTemplate) return;
+    setSavingTemplate(true);
+    try {
+      const saved = await api.post<{ updated: boolean; format: { id: string; name: string } }>(
+        '/route-import/save-template',
+        { name: templateName.trim(), mapping: proposedMapping },
+      );
+      const data = await api.get<ExcelFormatConfig[]>('/tenant/excel-formats');
+      setExcelFormats(normalizeExcelFormatsList(data));
+      toast.info(
+        saved.updated ? 'Plantilla actualizada' : 'Plantilla guardada',
+        saved.format.name,
+      );
+    } catch {
+      toast.error('No se guardó la plantilla', 'Revisa el nombre e intenta de nuevo.');
+    } finally {
+      setSavingTemplate(false);
     }
   };
 
@@ -366,6 +427,13 @@ export function useImportExcelModal(
     handleFileChange,
     handleFormatChange,
     handleConfirm,
+    handleSaveTemplate,
+    mappingSource,
+    mappingWarning,
+    templateName,
+    setTemplateName,
+    savingTemplate,
+    canSaveTemplate: mappingSource === 'agent' && proposedMapping != null,
     applyRules,
     clearConfirmError,
   };

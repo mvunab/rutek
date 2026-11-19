@@ -29,6 +29,7 @@ export function RoutesPage() {
     setShowImportExcel,
     fetchRoutes,
     fetchOrders,
+    listRange,
     showNewRoute,
     setShowNewRoute,
     newRouteError,
@@ -88,6 +89,7 @@ export function RoutesPage() {
                 onClose={closeDetailPanel}
                 fullscreen={detailPanelFullscreen}
                 onToggleFullscreen={() => setDetailPanelFullscreen((v) => !v)}
+                listRange={listRange}
               />
             </div>
           ) : (
@@ -99,6 +101,7 @@ export function RoutesPage() {
       <ImportExcelModal
         open={showImportExcel}
         onClose={() => setShowImportExcel(false)}
+        listRange={listRange}
         onImported={() => {
           void fetchRoutes();
           void fetchOrders();

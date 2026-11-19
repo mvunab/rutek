@@ -22,11 +22,11 @@ export function RoutesPageFiltersPanel(s: RoutesPageState) {
   } = s;
 
   return (
-          <div className="mx-6 rounded-xl glass backdrop-blur-md p-4 shadow-sm space-y-4 shrink-0">
+          <div className="mx-[5%] mt-4 mb-3 rounded-xl glass backdrop-blur-md p-[5%] shadow-sm flex flex-col gap-5 shrink-0">
             {/* Filtro por estado */}
-            <div className="space-y-2">
+            <div className="space-y-3 rounded-xl border border-stone-200/80 dark:border-stone-700/70 bg-white/50 dark:bg-stone-950/25 p-5">
               <p className="text-[11px] font-semibold text-stone-400 uppercase tracking-wider">Estado de la ruta</p>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setFilterRouteStatus('all')}
@@ -68,7 +68,7 @@ export function RoutesPageFiltersPanel(s: RoutesPageState) {
             </div>
 
             {/* Filtro por cliente (cuenta mandante) */}
-            <div className="space-y-2">
+            <div className="space-y-3 rounded-xl border border-stone-200/80 dark:border-stone-700/70 bg-white/50 dark:bg-stone-950/25 p-5">
               <p className="text-[11px] font-semibold text-stone-400 uppercase tracking-wider">Cuenta</p>
               <Select
                 id="routes-filter-client"
@@ -87,14 +87,14 @@ export function RoutesPageFiltersPanel(s: RoutesPageState) {
             </div>
 
             {/* Filtro por rango de fechas */}
-            <div className="space-y-2">
+            <div className="space-y-3 rounded-xl border border-stone-200/80 dark:border-stone-700/70 bg-white/50 dark:bg-stone-950/25 p-5">
               <p className="text-[11px] font-semibold text-stone-400 uppercase tracking-wider">
                 Período
                 {filterDateRange === '30d' && (
                   <span className="ml-1.5 normal-case font-normal text-stone-400">(por defecto)</span>
                 )}
               </p>
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Rango de fechas">
+              <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Rango de fechas">
                 {(
                   [
                     { value: '7d', label: 'Últimos 7 días' },
@@ -125,7 +125,7 @@ export function RoutesPageFiltersPanel(s: RoutesPageState) {
               </p>
             </div>
 
-            <div className="flex justify-end border-t border-stone-100 dark:border-stone-800 pt-3">
+            <div className="flex justify-end pt-1">
               <Button
                 variant="ghost"
                 size="sm"

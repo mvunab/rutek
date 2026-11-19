@@ -15,8 +15,9 @@ export function RouteDetailSidePanel({
   onClose,
   fullscreen,
   onToggleFullscreen,
+  listRange,
 }: RouteDetailSidePanelProps) {
-  const s = useRouteDetailSidePanel({ route, onClose });
+  const s = useRouteDetailSidePanel({ route, onClose, listRange });
 
   return (
     <>
