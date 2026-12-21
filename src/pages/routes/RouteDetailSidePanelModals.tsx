@@ -42,7 +42,7 @@ export function RouteDetailSidePanelModals(s: RouteDetailPanelState) {
     setSameVehicleConfirm,
     performAssignSelectedOrders,
     performBulkApplyRules,
-    handleSaveOrderAssignment,
+    performSaveOrderAssignment,
     orderApplyToAll,
     trackingRouteOpen,
     setTrackingRouteOpen,
@@ -181,7 +181,9 @@ export function RouteDetailSidePanelModals(s: RouteDetailPanelState) {
             void performBulkApplyRules();
             return;
           }
-          if (conf.orderId) void handleSaveOrderAssignment(conf.orderId);
+          // No llamar handleSaveOrderAssignment: volvería a abrir este confirm
+          // por el mismo conflicto y nunca guardaría.
+          if (conf.orderId) void performSaveOrderAssignment(conf.orderId);
         }}
         title="Mismo vehículo en varios pedidos"
         message={

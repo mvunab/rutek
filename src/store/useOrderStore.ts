@@ -15,7 +15,7 @@ interface OrderStore {
   filters: OrderFilters;
   loading: boolean;
   loaded: boolean;
-  fetchOrders: () => Promise<void>;
+  fetchOrders: (range?: '7d' | '30d' | '90d' | 'month' | 'all') => Promise<void>;
   /**
    * Refresca solo los pedidos de una ruta (tras acciones masivas: asignación
    * por rango, ubicación en lote, etc.). Evita re-descargar TODOS los
@@ -167,10 +167,11 @@ export const useOrderStore = create<OrderStore>((set, get) => ({
   loading: false,
   loaded: false,
 
-  fetchOrders: async () => {
+  fetchOrders: async (range) => {
     set({ loading: true });
     try {
-      const data = await api.get<Record<string, unknown>[]>('/orders');
+      const path = range ? `/orders?range=${encodeURIComponent(range)}` : '/orders';
+      const data = await api.get<Record<string, unknown>[]>(path);
       set({
         orders: Array.isArray(data) ? data.map(mapOrderFromApi) : [],
         loaded: true,

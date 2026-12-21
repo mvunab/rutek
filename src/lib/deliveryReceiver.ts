@@ -3,6 +3,8 @@ import type { DbDeliveryRecord } from '../types/api';
 export type DeliveryReceiverInfo = {
   name: string;
   rut: string;
+  /** Observación capturada al entregar (delivery_records.obs). */
+  obs: string;
   /** ISO de fecha/hora de entrega (delivery_records.fecha_hora). */
   deliveredAt: string | null;
 };
@@ -10,6 +12,8 @@ export type DeliveryReceiverInfo = {
 export type RejectionInfo = {
   motivo: string;
   obs: string;
+  /** ISO de fecha/hora del rechazo (delivery_records.fecha_hora). */
+  rejectedAt?: string | null;
 };
 
 const DELIVERED_RECORD_STATES = new Set(['entregado', 'delivered']);
@@ -71,13 +75,22 @@ export function pickDeliveryReceiverForOrder(
     ? record.recepcion?.trim() || record.entrega?.trim() || ''
     : record.recepcion?.trim() || '';
   const rut = record.rut?.trim() ?? '';
+  const obs = isDelivered ? record.obs?.trim() ?? '' : '';
   const deliveredAt = isDelivered ? record.fecha_hora?.trim() || null : null;
-  if (!name && !rut && !deliveredAt) return null;
+  if (!name && !rut && !obs && !deliveredAt) return null;
 
-  return { name, rut, deliveredAt };
+  return { name, rut, obs, deliveredAt };
 }
 
-/** Registro de rechazo asociado a un pedido. */
+function rejectionRecordSortKey(r: DbDeliveryRecord): number {
+  const t = r.fecha_hora?.trim() ? Date.parse(r.fecha_hora) : NaN;
+  return Number.isFinite(t) ? t : 0;
+}
+
+/**
+ * Último rechazo asociado al pedido (aunque el pedido ya esté reactivado).
+ * Conserva motivo/obs del DeliveryRecord de tipo rechazo.
+ */
 export function pickRejectionInfoForOrder(
   records: DbDeliveryRecord[],
   orderId: string,
@@ -86,10 +99,15 @@ export function pickRejectionInfoForOrder(
   const forOrder = recordsForOrder(records, orderId, orderCode);
   if (forOrder.length === 0) return null;
 
-  const record =
-    forOrder.find((r) => REJECTED_RECORD_STATES.has(r.estado.trim().toLowerCase())) ??
-    forOrder.find((r) => r.tipo?.trim().toLowerCase() === 'rechazo') ??
-    null;
+  const rejectionRecords = forOrder
+    .filter(
+      (r) =>
+        REJECTED_RECORD_STATES.has(r.estado.trim().toLowerCase()) ||
+        r.tipo?.trim().toLowerCase() === 'rechazo',
+    )
+    .toSorted((a, b) => rejectionRecordSortKey(b) - rejectionRecordSortKey(a));
+
+  const record = rejectionRecords[0] ?? null;
   if (!record) return null;
 
   const obs = record.obs?.trim() || record.entrega?.trim() || '';
@@ -102,5 +120,6 @@ export function pickRejectionInfoForOrder(
   return {
     motivo: motivo || obs,
     obs: extraObs,
+    rejectedAt: record.fecha_hora?.trim() || null,
   };
 }

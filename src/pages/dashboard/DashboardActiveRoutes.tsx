@@ -2,7 +2,7 @@ import { ArrowRight, Clock, Map, Truck } from 'lucide-react';
 import { RouteStatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { formatRouteDisplayLabel } from '../../lib/routeSequence';
-import type { Order, Route } from '../../types';
+import type { DashboardActiveRoute, RouteStatus } from '../../types';
 import { ACTIVE_ROUTES_PAGE_SIZE } from './dashboardActiveRoutesConstants';
 
 export function DashboardActiveRoutes({
@@ -10,15 +10,13 @@ export function DashboardActiveRoutes({
   paginatedRoutes,
   activeRoutesPage,
   activeRoutesTotalPages,
-  orders,
   onPageChange,
   onViewRoutes,
 }: {
-  activeRoutes: Route[];
-  paginatedRoutes: Route[];
+  activeRoutes: DashboardActiveRoute[];
+  paginatedRoutes: DashboardActiveRoute[];
   activeRoutesPage: number;
   activeRoutesTotalPages: number;
-  orders: Order[];
   onPageChange: (updater: (p: number) => number) => void;
   onViewRoutes: () => void;
 }) {
@@ -45,10 +43,8 @@ export function DashboardActiveRoutes({
       </div>
       <div className="divide-y divide-stone-50 dark:divide-stone-800">
         {paginatedRoutes.map((route) => {
-          const totalInRoute = orders.filter((o) => o.routeId === route.id).length;
-          const deliveredInRoute = orders.filter(
-            (o) => o.routeId === route.id && o.status === 'delivered',
-          ).length;
+          const totalInRoute = route.ordersCount;
+          const deliveredInRoute = route.deliveredCount;
           const showProgress = totalInRoute > 0 && route.status !== 'cancelled';
           const pct = showProgress ? Math.round((deliveredInRoute / totalInRoute) * 100) : 0;
 
@@ -59,9 +55,9 @@ export function DashboardActiveRoutes({
                   <span className="text-xs font-mono font-semibold text-stone-700 dark:text-stone-200 tabular-nums" translate="no">
                     N° {formatRouteDisplayLabel(route)}
                   </span>
-                  <RouteStatusBadge status={route.status} />
+                  <RouteStatusBadge status={route.status as RouteStatus} />
                 </div>
-                <span className="text-xs text-stone-400 dark:text-stone-500">{route.orderIds.length} paradas</span>
+                <span className="text-xs text-stone-400 dark:text-stone-500">{totalInRoute} paradas</span>
               </div>
               <div className="flex items-center gap-4 text-xs text-stone-400 dark:text-stone-500">
                 <span className="flex items-center gap-1">

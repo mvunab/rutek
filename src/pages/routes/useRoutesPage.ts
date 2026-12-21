@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../lib/api';
 import { api } from '../../lib/api';
 import { useRouteStore } from '../../store/useRouteStore';
 import { useOrderStore } from '../../store/useOrderStore';
-import { usePhotoStore } from '../../store/usePhotoStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useClientStore } from '../../store/useClientStore';
 import type { Route, RouteStatus } from '../../types';
@@ -39,19 +39,31 @@ function routeDateKey(r: Route) {
   return typeof r.startTime === 'string' && r.startTime.includes('T') ? r.startTime : r.createdAt;
 }
 
+function routeFallsInRange(r: Route, cutoff: Date): boolean {
+  const stamps = [r.startTime, r.createdAt].filter(
+    (value): value is string => typeof value === 'string' && value.length > 0,
+  );
+  if (stamps.length === 0) return false;
+  return stamps.some((value) => new Date(value) >= cutoff);
+}
+
+function createdInPeriod(r: Route, desde: string | null, hasta: string | null): boolean {
+  const day = typeof r.createdAt === 'string' ? r.createdAt.slice(0, 10) : '';
+  if (day.length !== 10) return false;
+  if (desde && day < desde) return false;
+  if (hasta && day > hasta) return false;
+  return true;
+}
+
 export function useRoutesPage() {
   const { routes, loading: routesLoading, addRoute, fetchRoutes, deleteRoute } = useRouteStore();
   const { orders, fetchOrders } = useOrderStore();
-  const { fetchPhotos } = usePhotoStore();
   const { tenant } = useAuthStore();
   const { clients, fetchClients } = useClientStore();
 
   useEffect(() => {
-    void fetchRoutes();
-    void fetchOrders();
-    void fetchPhotos();
     void fetchClients();
-  }, [fetchRoutes, fetchOrders, fetchPhotos, fetchClients]);
+  }, [fetchClients]);
 
   const clientNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -112,6 +124,45 @@ export function useRoutesPage() {
   }, [commitPanelWidth]);
   const [newRouteError, setNewRouteError] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<Route | null>(null);
+  const [searchParams] = useSearchParams();
+  const requestedRoute = searchParams.get('ruta');
+  const periodFrom = searchParams.get('desde');
+  const periodTo = searchParams.get('hasta');
+  const openedFromAssistant = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!periodFrom && !periodTo) return;
+    setFilterDateRange('all');
+  }, [periodFrom, periodTo]);
+
+  useEffect(() => {
+    if (!requestedRoute || routes.length === 0) return;
+    const found = routes.find((route) => route.id === requestedRoute || route.code === requestedRoute);
+    if (!found) return;
+    setSelectedRoute(found);
+    if (openedFromAssistant.current !== requestedRoute) {
+      openedFromAssistant.current = requestedRoute;
+      setFilterDateRange('all');
+    }
+  }, [requestedRoute, routes]);
+
+  const listRange: RoutesDateRangeFilter =
+    periodFrom || periodTo || requestedRoute ? 'all' : filterDateRange;
+
+  const fetchRoutesInRange = useCallback(
+    () => fetchRoutes(listRange),
+    [fetchRoutes, listRange],
+  );
+  const fetchOrdersInRange = useCallback(
+    () => fetchOrders(listRange),
+    [fetchOrders, listRange],
+  );
+
+  useEffect(() => {
+    void fetchRoutesInRange();
+    void fetchOrdersInRange();
+  }, [fetchRoutesInRange, fetchOrdersInRange]);
+
   const [detailPanelFullscreen, setDetailPanelFullscreen] = useState(false);
   const [bulkDeleteMode, setBulkDeleteMode] = useState(false);
   const [bulkDeleteSelectedIds, setBulkDeleteSelectedIds] = useState<Set<string>>(() => new Set());
@@ -190,10 +241,8 @@ export function useRoutesPage() {
     let data = routes.filter((r) => {
       if (filterRouteStatus !== 'all' && r.status !== filterRouteStatus) return false;
       if (filterClientId !== 'all' && !routeMatchesClient(r, filterClientId)) return false;
-      if (cutoff) {
-        const dateStr = routeDateKey(r);
-        if (!dateStr || new Date(dateStr) < cutoff) return false;
-      }
+      if ((periodFrom || periodTo) && !createdInPeriod(r, periodFrom, periodTo)) return false;
+      if (!periodFrom && !periodTo && cutoff && !routeFallsInRange(r, cutoff)) return false;
       if (search) {
         const t = search.toLowerCase();
         const pedidosEnRuta = orders.filter((o) => o.routeId === r.id);
@@ -270,7 +319,7 @@ export function useRoutesPage() {
       });
     }
     return data;
-  }, [routes, orders, filterRouteStatus, filterClientId, filterDateRange, search, sortCol, sortDir, routeAggById, routeMatchesClient]);
+  }, [routes, orders, filterRouteStatus, filterClientId, filterDateRange, periodFrom, periodTo, search, sortCol, sortDir, routeAggById, routeMatchesClient]);
 
   const statusCounts = useMemo(
     () => Object.fromEntries(ROUTE_STATUSES.map((s) => [s, routes.filter((r) => r.status === s).length])),
@@ -374,8 +423,8 @@ export function useRoutesPage() {
         if (r.status !== 'fulfilled' || !r.value) return sum;
         return sum + (r.value.orders_deleted ?? 0);
       }, 0);
-      await fetchOrders();
-      await fetchRoutes();
+      await fetchOrdersInRange();
+      await fetchRoutesInRange();
       if (selectedRoute && bulkDeleteSelectedIds.has(selectedRoute.id)) {
         setSelectedRoute(null);
         setDetailPanelFullscreen(false);
@@ -414,7 +463,7 @@ export function useRoutesPage() {
         ...(data.notes ? { notes: data.notes } : {}),
         ...(data.clientId ? { clientId: data.clientId } : {}),
       });
-      await fetchRoutes();
+      await fetchRoutesInRange();
       setShowNewRoute(false);
     } catch (e) {
       if (e instanceof ApiError) {
@@ -441,8 +490,8 @@ export function useRoutesPage() {
   return {
     routes,
     routesLoading,
-    fetchRoutes,
-    fetchOrders,
+    fetchRoutes: fetchRoutesInRange,
+    fetchOrders: fetchOrdersInRange,
     clientNameById,
     routeAggById,
     sortCol,
@@ -501,6 +550,7 @@ export function useRoutesPage() {
     panelOpen,
     panelFullscreenActive,
     orders,
+    listRange,
   };
 }
 

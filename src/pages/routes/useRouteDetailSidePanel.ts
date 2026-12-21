@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { api } from '../../lib/api';
 import { useRouteStore } from '../../store/useRouteStore';
-import type { Route, Order, OrderStatus } from '../../types';
+import type { Route, Order } from '../../types';
 import { useOrderStore } from '../../store/useOrderStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useClientStore } from '../../store/useClientStore';
@@ -10,12 +10,11 @@ import { useUserStore } from '../../store/useUserStore';
 import { useVehicleStore } from '../../store/useVehicleStore';
 import { usePhotoStore } from '../../store/usePhotoStore';
 import { toast } from '../../store/useToastStore';
-import { downloadRoutesExportXlsx } from '../../lib/routesExport';
+import { downloadRoutesExportXlsx, type RoutesDateRangeFilter } from '../../lib/routesExport';
 import {
   formatRouteSequence,
   parseRouteSequenceInput,
 } from '../../lib/routeSequence';
-import { resolveOrderStatusLabel } from '../../lib/orderStatusLabels';
 import { orderMatchesSearch } from '../../lib/orderSearch';
 import { orderStatusColors } from '../../lib/statusColors';
 import { resolveAssignee, resolveVehicle, buildPartialTeamAssignPayload } from '../../lib/teamAssignment';
@@ -38,12 +37,15 @@ export type RouteDetailSidePanelProps = {
   onClose: () => void;
   fullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  /** Ventana que usa el listado. Sin valor, el refresco pide el historial completo. */
+  listRange?: RoutesDateRangeFilter;
 };
 
 export function useRouteDetailSidePanel({
   route,
   onClose,
-}: Pick<RouteDetailSidePanelProps, 'route' | 'onClose'>) {
+  listRange,
+}: Pick<RouteDetailSidePanelProps, 'route' | 'onClose' | 'listRange'>) {
   const { user, tenant } = useAuthStore();
   const canManage = user?.role === 'admin' || user?.role === 'operator';
   const {
@@ -110,7 +112,13 @@ export function useRouteDetailSidePanel({
     index: number;
   } | null>(null);
   const [routeDeliveryRecords, setRouteDeliveryRecords] = useState<DbDeliveryRecord[]>([]);
-  type OrderListFilter = 'all' | 'open' | 'terminal' | 'unassigned' | OrderStatus;
+  type OrderListFilter =
+    | 'all'
+    | 'pending'
+    | 'in_transit'
+    | 'unassigned'
+    | 'delivered'
+    | 'rejected';
 
   const [orderStatusFilter, setOrderStatusFilter] = useState<OrderListFilter>('all');
   /** Búsqueda dinámica de pedidos por referencia (OC/factura/ref/código) o destino. */
@@ -128,12 +136,6 @@ export function useRouteDetailSidePanel({
     if (orderStatusFilter === 'all') return assigned;
     if (orderStatusFilter === 'unassigned') {
       return assigned.filter(isOrderUnassigned);
-    }
-    if (orderStatusFilter === 'open') {
-      return assigned.filter((o) => o.status === 'pending' || o.status === 'in_transit');
-    }
-    if (orderStatusFilter === 'terminal') {
-      return assigned.filter((o) => o.status === 'delivered' || o.status === 'rejected');
     }
     return assigned.filter((o) => o.status === orderStatusFilter);
   }, [assigned, orderStatusFilter]);
@@ -179,10 +181,6 @@ export function useRouteDetailSidePanel({
     for (const o of assigned) {
       counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
     }
-    const openCount =
-      (counts.get('pending') ?? 0) + (counts.get('in_transit') ?? 0);
-    const terminalCount =
-      (counts.get('delivered') ?? 0) + (counts.get('rejected') ?? 0);
     const unassignedCount = assigned.filter(isOrderUnassigned).length;
 
     type Chip = {
@@ -193,62 +191,46 @@ export function useRouteDetailSidePanel({
       accent?: 'amber' | 'stone' | 'status';
     };
 
-    const chips: Chip[] = [
+    // Solo los estados de operación que importan en el panel de ruta.
+    return [
       { value: 'all', label: 'Todos', count: assigned.length, accent: 'stone' },
-    ];
-    if (unassignedCount > 0) {
-      chips.push({
+      {
+        value: 'pending',
+        label: 'Pendientes',
+        count: counts.get('pending') ?? 0,
+        accent: 'status',
+        dotClass: orderStatusColors('pending').dot,
+      },
+      {
+        value: 'in_transit',
+        label: 'En ruta',
+        count: counts.get('in_transit') ?? 0,
+        accent: 'status',
+        dotClass: orderStatusColors('in_transit').dot,
+      },
+      {
         value: 'unassigned',
         label: 'Sin asignar',
         count: unassignedCount,
         accent: 'amber',
         dotClass: 'bg-amber-500',
-      });
-    }
-    if (openCount > 0) {
-      chips.push({
-        value: 'open',
-        label: 'Abiertos',
-        count: openCount,
-        accent: 'stone',
-        dotClass: 'bg-primary-500',
-      });
-    }
-    if (terminalCount > 0) {
-      chips.push({
-        value: 'terminal',
-        label: 'Cerrados',
-        count: terminalCount,
-        accent: 'stone',
-        dotClass: 'bg-stone-400',
-      });
-    }
-    const preferred = ['pending', 'in_transit', 'delivered', 'rejected'];
-    const seen = new Set<string>();
-    for (const slug of preferred) {
-      const n = counts.get(slug);
-      if (!n) continue;
-      seen.add(slug);
-      chips.push({
-        value: slug,
-        label: resolveOrderStatusLabel(slug, tenant),
-        count: n,
+      },
+      {
+        value: 'delivered',
+        label: 'Entregado',
+        count: counts.get('delivered') ?? 0,
         accent: 'status',
-        dotClass: orderStatusColors(slug).dot,
-      });
-    }
-    for (const [slug, n] of counts) {
-      if (seen.has(slug)) continue;
-      chips.push({
-        value: slug,
-        label: resolveOrderStatusLabel(slug, tenant),
-        count: n,
+        dotClass: orderStatusColors('delivered').dot,
+      },
+      {
+        value: 'rejected',
+        label: 'Rechazado',
+        count: counts.get('rejected') ?? 0,
         accent: 'status',
-        dotClass: orderStatusColors(slug).dot,
-      });
-    }
-    return chips;
-  }, [assigned, tenant]);
+        dotClass: orderStatusColors('rejected').dot,
+      },
+    ] satisfies Chip[];
+  }, [assigned]);
 
   const assignedStatusKey = useMemo(
     () => assigned.map((o) => `${o.id}:${o.status}`).join('|'),
@@ -393,7 +375,7 @@ export function useRouteDetailSidePanel({
       setCreateFormKey((k) => k + 1);
       // `addOrder` ya insertó el pedido creado en el store; no hace falta
       // volver a descargar todos los pedidos del tenant.
-      await fetchRoutes();
+      await fetchRoutes(listRange);
     } catch (err) {
       let msg = 'No se pudo crear el pedido en esta ruta.';
       if (err instanceof ApiError) {
@@ -421,7 +403,7 @@ export function useRouteDetailSidePanel({
       await detachOrderFromRoute(orderId);
       setEditingOrderId((prev) => (prev === orderId ? null : prev));
       // `detachOrderFromRoute` ya actualizó ese pedido en el store.
-      await fetchRoutes();
+      await fetchRoutes(listRange);
     } catch {
       setActionError('No se pudo quitar el pedido de la ruta.');
     } finally {
@@ -435,7 +417,7 @@ export function useRouteDetailSidePanel({
     try {
       await reactivateOrder(orderId);
       // `reactivateOrder` ya actualizó ese pedido en el store.
-      await fetchRoutes();
+      await fetchRoutes(listRange);
       toast.info(
         'Pedido reactivado',
         'Volvió a pendiente y aparecerá de nuevo al repartidor.',
@@ -504,7 +486,7 @@ export function useRouteDetailSidePanel({
       });
       setEditingOrderId(null);
       // `updateOrder` ya actualizó ese pedido en el store.
-      await fetchRoutes();
+      await fetchRoutes(listRange);
     } catch (err) {
       let msg = 'No se pudo actualizar el pedido.';
       if (err instanceof ApiError) {
@@ -1042,7 +1024,7 @@ export function useRouteDetailSidePanel({
       // La ruta (y sus pedidos) ya no existen: los quitamos del store local
       // sin necesidad de volver a descargar todos los pedidos del tenant.
       removeOrdersForRoute(route.id);
-      await fetchRoutes();
+      await fetchRoutes(listRange);
       setDeleteRouteOpen(false);
       onClose();
       const ordersDeleted = result?.orders_deleted ?? assigned.length;
@@ -1073,7 +1055,7 @@ export function useRouteDetailSidePanel({
         clientId: data.clientId ? data.clientId : null,
         ...(sequence != null ? { guiaInterna: sequence } : {}),
       });
-      await fetchRoutes();
+      await fetchRoutes(listRange);
       setEditRouteOpen(false);
     } catch (e) {
       setEditRouteError(e instanceof ApiError ? e.message : 'No se pudo guardar la ruta.');
@@ -1168,6 +1150,7 @@ export function useRouteDetailSidePanel({
     performBulkApplyRules,
     getSameVehicleConflict,
     handleSaveOrderAssignment,
+    performSaveOrderAssignment,
     fechaSrc,
     deliveredCount,
     rejectedCount,

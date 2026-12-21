@@ -102,7 +102,7 @@ interface RouteStore {
   filters: RouteFilters;
   loading: boolean;
   loaded: boolean;
-  fetchRoutes: () => Promise<void>;
+  fetchRoutes: (range?: '7d' | '30d' | '90d' | 'month' | 'all') => Promise<void>;
   setFilters: (filters: Partial<RouteFilters>) => void;
   resetFilters: () => void;
   selectRoute: (route: Route | null) => void;
@@ -133,10 +133,11 @@ export const useRouteStore = create<RouteStore>((set, get) => ({
   loading: false,
   loaded: false,
 
-  fetchRoutes: async () => {
+  fetchRoutes: async (range) => {
     set({ loading: true });
     try {
-      const data = await api.get<Record<string, unknown>[]>('/routes');
+      const path = range ? `/routes?range=${encodeURIComponent(range)}` : '/routes';
+      const data = await api.get<Record<string, unknown>[]>(path);
       set({
         routes: Array.isArray(data) ? data.map(mapRouteFromApi) : [],
         loaded: true,

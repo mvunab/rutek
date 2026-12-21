@@ -10,6 +10,9 @@ import { ToastContainer } from './components/ui/Toast';
 const LoginPage = lazy(() =>
   import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
+const LandingPage = lazy(() =>
+  import('./pages/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
 const Dashboard = lazy(() =>
   import('./pages/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
 );
@@ -107,6 +110,9 @@ const TrackingPage = lazy(() =>
 const RouteTrackingPage = lazy(() =>
   import('./pages/tracking/RouteTrackingPage').then((m) => ({ default: m.RouteTrackingPage })),
 );
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/legal/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
 
 function PageFallback() {
   return (
@@ -163,6 +169,7 @@ function App() {
       <ToastContainer />
       <Suspense fallback={<PageFallback />}>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route
             path="/login"
             element={
@@ -187,9 +194,16 @@ function App() {
               </AnimatedPage>
             }
           />
+          <Route
+            path="/privacidad"
+            element={
+              <AnimatedPage className="min-h-screen">
+                <PrivacyPolicyPage />
+              </AnimatedPage>
+            }
+          />
           <Route element={<GuardedOutlet />}>
             <Route path="/" element={<AppLayout />}>
-              <Route index element={<Navigate to="/dashboard" replace />} />
               <Route
                 path="dashboard"
                 element={

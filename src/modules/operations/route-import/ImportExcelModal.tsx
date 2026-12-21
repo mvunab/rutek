@@ -4,18 +4,21 @@ import { ImportExcelFileDropzone } from './ImportExcelFileDropzone';
 import { ImportExcelFormatPicker } from './ImportExcelFormatPicker';
 import { ImportExcelPreviewPanel } from './ImportExcelPreviewPanel';
 import { ImportExcelSuccessStep } from './ImportExcelSuccessStep';
+import type { RoutesDateRangeFilter } from '../../../lib/routesExport';
 import { useImportExcelModal } from './useImportExcelModal';
 
 export function ImportExcelModal({
   open,
   onClose,
   onImported,
+  listRange,
 }: {
   open: boolean;
   onClose: () => void;
   onImported: () => void;
+  listRange?: RoutesDateRangeFilter;
 }) {
-  const m = useImportExcelModal(open, onClose, onImported);
+  const m = useImportExcelModal(open, onClose, onImported, listRange);
 
   if (!open) return null;
 
@@ -52,6 +55,41 @@ export function ImportExcelModal({
           confirmError={m.confirmError}
           duplicateSequenceError={m.duplicateSequenceError}
         />
+
+        {m.step === 'preview' && m.mappingSource && (
+          <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200">
+            <p>
+              {m.mappingSource === 'template'
+                ? 'Mapeo de una plantilla guardada.'
+                : m.mappingSource === 'agent'
+                  ? 'Mapeo propuesto por el asistente para este archivo. Confirmar la importación no crea una plantilla.'
+                  : 'Detección automática del archivo. El asistente no alcanzó a proponer un mapeo.'}
+            </p>
+            {m.mappingWarning ? (
+              <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">{m.mappingWarning}</p>
+            ) : null}
+            {m.canSaveTemplate ? (
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs">
+                  Nombre de la plantilla
+                  <input
+                    value={m.templateName}
+                    onChange={(event) => m.setTemplateName(event.target.value)}
+                    className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 dark:border-stone-600 dark:bg-stone-950 dark:text-stone-100"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={m.savingTemplate || !m.templateName.trim()}
+                  onClick={() => void m.handleSaveTemplate()}
+                  className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-800 hover:bg-white disabled:opacity-50 dark:border-stone-600 dark:text-stone-100"
+                >
+                  {m.savingTemplate ? 'Guardando…' : 'Guardar como plantilla'}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        )}
 
         {m.step === 'done' && m.lastResult && (
           <ImportExcelSuccessStep

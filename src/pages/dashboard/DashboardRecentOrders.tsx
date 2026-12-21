@@ -1,13 +1,13 @@
 import { ArrowRight } from 'lucide-react';
 import { OrderStatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import type { Order } from '../../types';
+import type { DashboardRecentOrder } from '../../types';
 
 export function DashboardRecentOrders({
   recentOrders,
   onViewRoutes,
 }: {
-  recentOrders: Order[];
+  recentOrders: DashboardRecentOrder[];
   onViewRoutes: () => void;
 }) {
   return (
@@ -44,7 +44,9 @@ export function DashboardRecentOrders({
                 </div>
                 <p className="text-xs text-stone-400 dark:text-stone-500 truncate">{order.clientName}</p>
               </div>
-              <p className="text-xs text-stone-400 dark:text-stone-500 flex-shrink-0">{order.estimatedDelivery}</p>
+              <p className="text-xs text-stone-400 dark:text-stone-500 flex-shrink-0">
+                {order.estimatedDelivery ?? order.destinationCity}
+              </p>
             </div>
           ))
         )}

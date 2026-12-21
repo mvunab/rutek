@@ -27,6 +27,10 @@ export type RouteTrackingInfo = {
     receiverName?: string | null;
     receiverRut?: string | null;
     deliveredAt?: string | null;
+    deliveryObs?: string | null;
+    rejectionMotive?: string | null;
+    rejectionObs?: string | null;
+    rejectedAt?: string | null;
     photos?: TrackingPhoto[];
   }>;
   expiresAt: string;

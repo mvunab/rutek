@@ -55,6 +55,28 @@ export type FormatEvalResult = {
   reason: string;
 };
 
+export type MappingSource = 'template' | 'agent' | 'automatic';
+
+export interface InlineExcelMapping {
+  headerRow: number;
+  dataStartRow: number;
+  columns: Record<string, number | null | undefined>;
+  metadata?: {
+    routeNumber?: { row: number; col: number } | null;
+    date?: { row: number; col: number } | null;
+    driver?: { row: number; col: number } | null;
+  } | null;
+  headerLabels?: string[];
+}
+
+export interface PreparedImport {
+  source: MappingSource;
+  format_id: string | null;
+  mapping: InlineExcelMapping | null;
+  warning: string | null;
+  preview: ImportPreview;
+}
+
 export type RouteImportOpts = {
   routeName?: string;
   routeDate?: string;
@@ -63,6 +85,8 @@ export type RouteImportOpts = {
   routeNumber?: string | number;
   /** Plantilla Excel del tenant; si no se envía, el API usa la activa. */
   formatId?: string;
+  mapping?: InlineExcelMapping;
+  skipFormat?: boolean;
 };
 
 function formatApiError(err: unknown, fallback: string): string {
@@ -92,6 +116,7 @@ interface RouteImportStore {
   evaluateLoading: boolean;
 
   evaluateFormats: (file: File) => Promise<FormatEvalResult | null>;
+  prepareImport: (file: File) => Promise<PreparedImport | null>;
   fetchPreview: (file: File, opts?: { formatId?: string }) => Promise<ImportPreview | null>;
   confirmImport: (
     file: File,
@@ -137,6 +162,36 @@ export const useRouteImportStore = create<RouteImportStore>((set) => ({
     }
   },
 
+  prepareImport: async (file) => {
+    set({ previewLoading: true, previewError: null, preview: null, evaluateLoading: true });
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const result = await api.postForm<PreparedImport>('/route-import/prepare', form);
+      set({
+        preview: result.preview,
+        previewLoading: false,
+        evaluateLoading: false,
+      });
+      return result;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        set({
+          previewLoading: false,
+          evaluateLoading: false,
+          previewError: 'No se pudo conectar al servidor.',
+        });
+        return null;
+      }
+      set({
+        previewLoading: false,
+        evaluateLoading: false,
+        previewError: formatApiError(err, 'No se pudo preparar el Excel.'),
+      });
+      return null;
+    }
+  },
+
   fetchPreview: async (file, opts = {}) => {
     set({ previewLoading: true, previewError: null, preview: null });
     try {
@@ -169,6 +224,7 @@ export const useRouteImportStore = create<RouteImportStore>((set) => ({
     try {
       const form = new FormData();
       form.append('file', file);
+      if (opts.mapping) form.append('mapping', JSON.stringify(opts.mapping));
       const params = new URLSearchParams();
       if (opts.routeName) params.set('route_name', opts.routeName);
       if (opts.routeDate) params.set('route_date', opts.routeDate);
@@ -178,6 +234,7 @@ export const useRouteImportStore = create<RouteImportStore>((set) => ({
         params.set('route_number', String(opts.routeNumber).trim());
       }
       if (opts.formatId?.trim()) params.set('format_id', opts.formatId.trim());
+      if (opts.skipFormat) params.set('skip_format', '1');
       const qs = params.toString() ? `?${params.toString()}` : '';
       const result = await api.postForm<ImportConfirmResult>(
         `/route-import/confirm${qs}`,

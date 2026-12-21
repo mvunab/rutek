@@ -6,7 +6,6 @@ import type { RouteDetailPanelState } from './useRouteDetailSidePanel';
 
 export function RouteDetailOrderBulkPanels(s: RouteDetailPanelState) {
   const {
-    canManage,
     assigned,
     bulkAssignOpen,
     orderSelectMode,
@@ -43,23 +42,6 @@ export function RouteDetailOrderBulkPanels(s: RouteDetailPanelState) {
 
   return (
     <>
-      {canManage && assigned.length > 0 && !bulkAssignOpen && !orderSelectMode ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-stone-500 dark:text-stone-400 px-0.5 -mt-1">
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded border border-[#ff7b00] bg-[#ff7b00]/20" aria-hidden />
-            Acción abierta
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded border border-stone-300 dark:border-stone-600 bg-stone-100 dark:bg-stone-800" aria-hidden />
-            Disponible
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-900 opacity-50" aria-hidden />
-            Bloqueada
-          </span>
-        </p>
-      ) : null}
-
       {orderSelectMode && assigned.length > 0 ? (
         <div
           className="rounded-xl border border-primary-200/80 dark:border-primary-800/60 bg-primary-50/40 dark:bg-primary-950/20 px-3 py-3 space-y-3 animate-toolbar-panel-enter motion-reduce:animate-none"

@@ -29,8 +29,8 @@ export type RouteDetailOrderCardContentProps = {
   destParts: { location: string; street: string | null };
   destinatario: string;
   referenceFields: ReturnType<typeof import('../../lib/orderReferenceFields').parseOrderReferenceFields>;
-  deliveryReceiver: { name: string; rut?: string | null } | null;
-  rejectionInfo: { motivo: string; obs: string } | null;
+  deliveryReceiver: import('../../lib/deliveryReceiver').DeliveryReceiverInfo | null;
+  rejectionInfo: import('../../lib/deliveryReceiver').RejectionInfo | null;
   inspectionPhotos: RoutePhoto[];
   canManage: boolean;
   bulkAssignOpen: boolean;
@@ -236,6 +236,7 @@ export function RouteDetailOrderCardContent(p: RouteDetailOrderCardContentProps)
               className="mt-2.5"
               name={deliveryReceiver.name}
               rut={deliveryReceiver.rut}
+              obs={deliveryReceiver.obs}
             />
           ) : null}
 
@@ -251,6 +252,12 @@ export function RouteDetailOrderCardContent(p: RouteDetailOrderCardContentProps)
                   : undefined
               }
               reactivating={busyId === o.id}
+            />
+          ) : rejectionInfo ? (
+            <OrderRejectionInfo
+              className="mt-2.5"
+              variant="prior"
+              info={rejectionInfo}
             />
           ) : null}
 

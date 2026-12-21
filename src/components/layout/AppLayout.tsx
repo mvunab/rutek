@@ -7,6 +7,8 @@ import { NavbarTour } from '../onboarding/NavbarTour';
 import { useAuthStore } from '../../store/useAuthStore';
 import { Activity } from 'lucide-react';
 import { TenantRealtimeSync } from '../system/TenantRealtimeSync';
+import { AssistantDock } from '../assistant/AssistantDock';
+import { isAssistantEnabled } from '../../lib/assistantModule';
 
 const pageTitles: Record<string, { title: string; subtitle?: string }> = {
   '/dashboard':     { title: 'Dashboard',         subtitle: 'Resumen operacional en tiempo real' },
@@ -95,8 +97,8 @@ export function AppLayout() {
       : billingFlowsMatch
         ? pageTitles['/valorizacion/flujos']
         : pageTitles[location.pathname] ?? { title: 'Rutek' };
-  /** Rutas usa layout de altura fija: scroll solo en listado y panel de detalle. */
-  const isRoutesPage = location.pathname === '/rutas';
+  /** Rutas y el asistente usan altura fija: el scroll queda dentro del panel. */
+  const isFixedPane = location.pathname === '/rutas';
 
   return (
     <div className="flex h-screen bg-canvas dark:bg-stone-950 overflow-hidden">
@@ -167,13 +169,16 @@ export function AppLayout() {
             tabIndex={-1}
             className={clsx(
               'flex-1 min-h-0 px-6 pb-6 pt-4 bg-canvas dark:bg-stone-950 focus:outline-none',
-              isRoutesPage ? 'overflow-hidden flex flex-col' : 'overflow-y-auto',
+              isFixedPane ? 'overflow-hidden flex flex-col' : 'overflow-y-auto',
             )}
           >
             <Outlet />
           </main>
         </div>
       </div>
+      {(user?.role === 'admin' || user?.role === 'operator') && isAssistantEnabled(tenant) && (
+        <AssistantDock />
+      )}
     </div>
   );
 }

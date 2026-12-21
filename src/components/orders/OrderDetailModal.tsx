@@ -6,7 +6,12 @@ import type { Order, OrderStatusEvent } from '../../types';
 import { api } from '../../lib/api';
 import { resolveOrderStatusLabel } from '../../lib/orderStatusLabels';
 import { formatAddressLabel } from '../../lib/orderAddress';
-import { pickDeliveryReceiverForOrder, pickRejectionInfoForOrder } from '../../lib/deliveryReceiver';
+import {
+  pickDeliveryReceiverForOrder,
+  pickRejectionInfoForOrder,
+  type DeliveryReceiverInfo,
+  type RejectionInfo,
+} from '../../lib/deliveryReceiver';
 import { parseOrderReferenceFields } from '../../lib/orderReferenceFields';
 import { OrderDeliveryReceiverInfo } from './OrderDeliveryReceiverInfo';
 import { OrderReferenceInfo } from './OrderReferenceInfo';
@@ -126,18 +131,12 @@ export function OrderDetailModal({
   const guideIsLikelyImg =
     !!guide &&
     /\.(png|jpe?g|gif|webp)(\?|$)/i.test(guide);
-  const [deliveryReceiver, setDeliveryReceiver] = useState<{
-    name: string;
-    rut: string;
-  } | null>(null);
-  const [rejectionInfo, setRejectionInfo] = useState<{
-    motivo: string;
-    obs: string;
-  } | null>(null);
+  const [deliveryReceiver, setDeliveryReceiver] = useState<DeliveryReceiverInfo | null>(null);
+  const [rejectionInfo, setRejectionInfo] = useState<RejectionInfo | null>(null);
   const referenceFields = parseOrderReferenceFields(order.notes);
 
   useEffect(() => {
-    if (!order.routeId || (order.status !== 'delivered' && order.status !== 'rejected')) {
+    if (!order.routeId) {
       setDeliveryReceiver(null);
       setRejectionInfo(null);
       return;
@@ -155,11 +154,8 @@ export function OrderDetailModal({
               ? pickDeliveryReceiverForOrder(records, order.id, order.code)
               : null,
           );
-          setRejectionInfo(
-            order.status === 'rejected'
-              ? pickRejectionInfoForOrder(records, order.id, order.code)
-              : null,
-          );
+          // Conservar motivo aunque el pedido ya esté reactivado (pending, etc.).
+          setRejectionInfo(pickRejectionInfoForOrder(records, order.id, order.code));
         }
       } catch {
         if (!cancelled) {
@@ -229,6 +225,7 @@ export function OrderDetailModal({
           <OrderDeliveryReceiverInfo
             name={deliveryReceiver.name}
             rut={deliveryReceiver.rut}
+            obs={deliveryReceiver.obs}
           />
         ) : null}
 
@@ -243,6 +240,8 @@ export function OrderDetailModal({
             onReactivate={onReactivate}
             reactivating={reactivating}
           />
+        ) : rejectionInfo ? (
+          <OrderRejectionInfo variant="prior" info={rejectionInfo} />
         ) : null}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">

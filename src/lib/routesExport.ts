@@ -117,6 +117,7 @@ export const ROUTES_EXPORT_HEADERS = [
   'Recibido por',
   'RUT receptor',
   'Fecha y hora entrega',
+  'Observación entrega',
 ] as const;
 
 const PRIORITY_LABELS: Record<OrderPriority, string> = {
@@ -193,6 +194,7 @@ function orderRow(
       '',
       '',
       '',
+      '',
     ];
   }
 
@@ -228,6 +230,7 @@ function orderRow(
     receiver?.name ?? '',
     receiver?.rut ?? '',
     formatDeliveryDateTime(deliveredAt),
+    receiver?.obs ?? '',
   ];
 }
 

@@ -137,6 +137,7 @@ export const superAdminService = {
     };
     valuation_module_enabled?: boolean;
     orders_map_module_enabled?: boolean;
+    assistant_enabled?: boolean;
   }) {
     return api.patch(`/super-admin/tenants/${tenantId}/features`, patch);
   },

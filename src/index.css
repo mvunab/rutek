@@ -224,6 +224,66 @@
     background: rgba(38, 38, 38, 0.75);
     box-shadow: none;
   }
+  .assistant-gloss-frame {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .assistant-gloss-frame::before {
+    content: '';
+    position: absolute;
+    inset: -55%;
+    z-index: 0;
+    pointer-events: none;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      rgba(255, 255, 255, 0.08) 28deg,
+      #ffffff 78deg,
+      rgba(255, 255, 255, 0.95) 118deg,
+      #86efac 168deg,
+      transparent 214deg,
+      rgba(255, 255, 255, 0.92) 268deg,
+      #bbf7d0 318deg,
+      transparent 360deg
+    );
+    animation:
+      assistant-gloss-spin 1.76s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+      assistant-gloss-fade 2.21s ease forwards;
+  }
+  .assistant-gloss-frame > * {
+    position: relative;
+    z-index: 1;
+  }
+  .dark .assistant-gloss-frame::before {
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      rgba(255, 255, 255, 0.05) 28deg,
+      rgba(255, 255, 255, 0.72) 78deg,
+      #d9f99d 128deg,
+      #4ade80 176deg,
+      transparent 220deg,
+      rgba(255, 255, 255, 0.55) 278deg,
+      #86efac 328deg,
+      transparent 360deg
+    );
+  }
+  @keyframes assistant-gloss-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(520deg); }
+  }
+  @keyframes assistant-gloss-fade {
+    0%, 62% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .assistant-gloss-frame::before {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
   .card {
     @apply bg-surface border border-stone-200/80 rounded-2xl shadow-card
            dark:bg-stone-900 dark:border-stone-800 dark:shadow-none;
