@@ -10,6 +10,9 @@ import { ToastContainer } from './components/ui/Toast';
 const LoginPage = lazy(() =>
   import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
+const LandingPage = lazy(() =>
+  import('./pages/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
 const Dashboard = lazy(() =>
   import('./pages/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
 );
@@ -166,6 +169,7 @@ function App() {
       <ToastContainer />
       <Suspense fallback={<PageFallback />}>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
           <Route
             path="/login"
             element={
@@ -200,7 +204,6 @@ function App() {
           />
           <Route element={<GuardedOutlet />}>
             <Route path="/" element={<AppLayout />}>
-              <Route index element={<Navigate to="/dashboard" replace />} />
               <Route
                 path="dashboard"
                 element={
